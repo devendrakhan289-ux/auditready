@@ -1,0 +1,134 @@
+# AuditReady — Forge app manifest
+#
+# Category target: Codegeist 2026 "Apps for Specialized Industries" (finance/compliance)
+# Bonus target:    Best Agents (Rovo agent + actions below)
+#
+# BEFORE FIRST DEPLOY: run `forge register` in this directory (after `forge login`)
+# to mint a real app id and replace the placeholder below. See DEPLOY-TODO.md.
+
+modules:
+  # Byline panel shown under the title of every Confluence page: audit status
+  # for that page (linked controls, stale approvals, evidence-pack button).
+  confluence:contentByline:
+    - key: auditready-byline
+      resource: main
+      resolver:
+        function: resolver
+      title: AuditReady
+
+  # Core automation: react to policy page changes (create + update) and run
+  # the impact check — find linked Jira controls, flag stale approvals,
+  # open re-review tasks. No Teamwork Graph scopes: judges install friction-free.
+  trigger:
+    - key: auditready-page-changed-trigger
+      function: page-changed-trigger
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+
+  # Rovo agent layer (bonus track: Best Agents). Reuses the same impact /
+  # evidence logic as the byline UI through the actions below.
+  rovo:agent:
+    - key: auditready-agent
+      name: AuditReady Auditor
+      description: >-
+        Answers audit-readiness questions about Confluence policy pages and the
+        Jira controls linked to them: which controls went stale after a policy
+        change, which approvals predate the current policy version, and
+        generates audit evidence packs on request.
+      prompt: |
+        You are AuditReady Auditor, an assistant for compliance and audit teams
+        in financial institutions. Policies live as Confluence pages; the Jira
+        issues linked from a policy page are its controls.
+
+        When asked about a policy page, use the get-change-impact action with
+        the page's Confluence page ID to report: the current policy version,
+        how many controls are linked, which controls are stale (last reviewed
+        against an older policy version) and which were never reviewed.
+        When asked to produce audit evidence, use the generate-evidence-pack
+        action and return the link to the generated page.
+        When a user confirms controls have been re-reviewed against the current
+        policy version, use the mark-controls-reviewed action.
+
+        Always state the policy version your answer is based on. Never invent
+        control issues, approval states, or version numbers — only report what
+        the actions return. If you do not know a page ID, ask the user for the
+        policy page link or ID.
+      actions:
+        - get-change-impact
+        - generate-evidence-pack
+        - mark-controls-reviewed
+      conversationStarters:
+        - Which controls are stale after the latest policy change?
+        - Generate an audit evidence pack for this policy page
+        - Which approvals predate the current policy version?
+
+  action:
+    - key: get-change-impact
+      function: get-change-impact-fn
+      description: >-
+        Given a Confluence policy page ID, returns the page's current version,
+        the Jira control issues linked to it, and which of them are stale
+        (reviewed against an older policy version) or never reviewed.
+      inputs:
+        pageId:
+          title: Confluence page ID
+          type: string
+          required: true
+    - key: generate-evidence-pack
+      function: generate-evidence-pack-fn
+      description: >-
+        Creates an audit evidence pack page in Confluence for a policy page:
+        the policy change timeline, linked control status, approval trail and
+        open re-review tasks. Returns the title and URL of the created page.
+      inputs:
+        pageId:
+          title: Confluence page ID
+          type: string
+          required: true
+    - key: mark-controls-reviewed
+      function: mark-controls-reviewed-fn
+      description: >-
+        Records that all Jira controls linked to a policy page have been
+        re-reviewed against the page's current version, clearing their stale
+        flags. Returns how many controls were marked.
+      inputs:
+        pageId:
+          title: Confluence page ID
+          type: string
+          required: true
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: page-changed-trigger
+      handler: trigger.pageChangedHandler
+    - key: get-change-impact-fn
+      handler: actions.getChangeImpact
+    - key: generate-evidence-pack-fn
+      handler: actions.generateEvidencePack
+    - key: mark-controls-reviewed-fn
+      handler: actions.markControlsReviewed
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+
+app:
+  runtime:
+    name: nodejs22.x
+  # Placeholder — replaced by `forge register` (see DEPLOY-TODO.md step 4).
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+
+permissions:
+  # Least privilege: read/write Confluence content (policy pages + evidence
+  # packs), read/write Jira work items (controls, review tasks, comments,
+  # labels), and app storage for baselines / link map / review ledger.
+  # Deliberately NO Teamwork Graph scopes (they would require an org admin
+  # to install) and NO external fetch backends.
+  scopes:
+    - storage:app
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:jira-work
+    - write:jira-work
