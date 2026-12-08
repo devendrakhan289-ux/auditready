@@ -9,9 +9,10 @@
 modules:
   # Byline panel shown under the title of every Confluence page: audit status
   # for that page (linked controls, stale approvals, evidence-pack button).
-  confluence:contentByline:
+  confluence:contentBylineItem:
     - key: auditready-byline
       resource: main
+      render: native
       resolver:
         function: resolver
       title: AuditReady
@@ -65,7 +66,9 @@ modules:
 
   action:
     - key: get-change-impact
+      name: Get change impact
       function: get-change-impact-fn
+      actionVerb: GET
       description: >-
         Given a Confluence policy page ID, returns the page's current version,
         the Jira control issues linked to it, and which of them are stale
@@ -73,21 +76,27 @@ modules:
       inputs:
         pageId:
           title: Confluence page ID
+          description: The Confluence page ID of the policy document.
           type: string
           required: true
     - key: generate-evidence-pack
-      function: generate-evidence-pack-fn
+      name: Generate evidence pack
+      function: gen-evidence-pack-fn
+      actionVerb: CREATE
       description: >-
-        Creates an audit evidence pack page in Confluence for a policy page:
-        the policy change timeline, linked control status, approval trail and
-        open re-review tasks. Returns the title and URL of the created page.
+        Creates an audit evidence pack page in Confluence for a policy page: the
+        policy change timeline, linked control status, approval trail and open
+        re-review tasks. Returns the title and URL of the created page.
       inputs:
         pageId:
           title: Confluence page ID
+          description: The Confluence page ID of the policy document.
           type: string
           required: true
     - key: mark-controls-reviewed
-      function: mark-controls-reviewed-fn
+      name: Mark controls reviewed
+      function: mark-reviewed-fn
+      actionVerb: UPDATE
       description: >-
         Records that all Jira controls linked to a policy page have been
         re-reviewed against the page's current version, clearing their stale
@@ -95,6 +104,7 @@ modules:
       inputs:
         pageId:
           title: Confluence page ID
+          description: The Confluence page ID of the policy document.
           type: string
           required: true
 
@@ -105,9 +115,9 @@ modules:
       handler: trigger.pageChangedHandler
     - key: get-change-impact-fn
       handler: actions.getChangeImpact
-    - key: generate-evidence-pack-fn
+    - key: gen-evidence-pack-fn
       handler: actions.generateEvidencePack
-    - key: mark-controls-reviewed-fn
+    - key: mark-reviewed-fn
       handler: actions.markControlsReviewed
 
 resources:
@@ -117,8 +127,7 @@ resources:
 app:
   runtime:
     name: nodejs22.x
-  # Placeholder — replaced by `forge register` (see DEPLOY-TODO.md step 4).
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/3ceef6e6-aa54-4ef6-9d67-f525e7ab40a8
 
 permissions:
   # Least privilege: read/write Confluence content (policy pages + evidence
@@ -129,6 +138,9 @@ permissions:
   scopes:
     - storage:app
     - read:confluence-content.all
+    - read:confluence-content.summary
     - write:confluence-content
+    - read:page:confluence
+    - write:page:confluence
     - read:jira-work
     - write:jira-work
