@@ -3,9 +3,10 @@
  * Functions are invoked from the frontend via @forge/bridge `invoke`.
  */
 
-import Resolver from '@forge/resolver';
+import ResolverPkg from '@forge/resolver';
 import { collectPageData, runImpactCheck, generateEvidencePack, markAllReviewed } from './lib/orchestrate.js';
 
+const Resolver = ResolverPkg.default || ResolverPkg;
 const resolver = new Resolver();
 
 function pageIdFrom(req) {
