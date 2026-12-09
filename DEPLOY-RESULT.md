@@ -106,7 +106,7 @@
   - Submit on Devpost before the Codegeist 2026 deadline.
 
 ## Installation link
-- **Production Version**: `2.1.0` (initial production release `2.0.0` deployed `2026-12-08 14:03:26 UTC`; upgraded to `2.1.0` on `2026-12-09 16:30:04 UTC` alongside `development` `2.2.0` — Runs on Atlassian eligible, `forge lint` 0 errors / 0 warnings, 33/33 unit tests passing)
+- **Production Version**: `2.1.0` (verified in Atlassian Developer Console: `Last deployed to production: Dec 9, 2026 16:29:38 UTC` by `Ritian Liu`; `development` environment at `2.2.0` deployed `Dec 9, 2026 16:08:39 UTC` — Runs on Atlassian eligible, `forge lint` 0 errors / 0 warnings, 33/33 unit tests passing)
 - **Distribution Status**: `Sharing with anyone` (Confluence + Jira; not listed on Marketplace)
 - **Installation Link**:
 
@@ -137,5 +137,10 @@ https://developer.atlassian.com/console/install/3ceef6e6-aa54-4ef6-9d67-f525e7ab
 - **Evidence Packs Verified**:
   - Mixed-state snapshot (`v3`, `33%` readiness, `Ritian Liu` verified in Timeline `Author` and Approval trail `Reviewed by`): https://one-atlas-sllr.atlassian.net/wiki/spaces/MFS/pages/4096002/Audit+evidence+pack+Payments+Policy+v3+v3+2026-12-09
   - Full-readiness snapshot (`v4`, `100%` readiness, `3 current, 0 open tasks`): https://one-atlas-sllr.atlassian.net/wiki/spaces/MFS/pages/4325378/Audit+evidence+pack+Payments+Policy+v4+2026-12-09
-- **Rovo Agent (`@AuditReady Auditor`, purple icon)**: Verified `Get change impact` on page `3375106` returning `Policy Version: 4`, `Overall Status: Ready (100% readiness)`, `3 current, 0 stale`, and linking the latest `v4` evidence pack.
-- **Production Deployment**: Redeployed verified build to `production` (`2026-12-09 16:30:04 UTC`). Sharing installation link remains active with identical 8 least-privilege scopes.
+- **Rovo Agent (`@AuditReady Auditor`, purple icon)**: Verified `Get change impact` on page `3375106` returning `Policy Version: 4` (and `v6` after English UI refresh), `Overall Status: Ready (100% readiness)`, `3 current, 0 stale`, and linking the latest evidence pack.
+- **Production Deployment (Developer Console Verified)**:
+  - `production`: **App version `2.1.0`**, `Last deployed to production: Dec 9, 2026 16:29:38 UTC`, `Status: Success`, `Distribution status: Sharing with anyone` (same 8 least-privilege scopes; existing Sharing installation link installs `2.1.0` directly).
+  - `development`: **App version `2.2.0`**, `Last deployed: Dec 9, 2026 16:08:39 UTC`, Jira & Confluence installations on `one-atlas-sllr.atlassian.net` both `2.2.0` (`Up to date`).
+- **Pure-English UI, 1080p Screenshots & 2:15 Demo Video Assets (`2026-12-10`)**:
+  - Switched Atlassian account UI language to `English (US)` and renamed `FIN` Kanban workflow statuses/columns in place to `To Do` / `In Progress` / `Done` (zero Chinese text remaining across Confluence, Jira, Evidence Packs, or Rovo Chat; `v6` Evidence Pack verified at https://one-atlas-sllr.atlassian.net/wiki/spaces/MFS/pages/4653057/Audit+evidence+pack+Payments+Policy+v6+2026-12-09).
+  - Exported 5 publication-ready `1920x1080` (16:9) pure-English screenshots (`01-policy-byline-stale.png` .. `05-policy-byline-audit-ready.png`) and rendered the `2:15.5` (`135.53s`) `1920x1080` 30fps English walkthrough video (`auditready-demo-en.mp4`) + synced captions (`auditready-demo-en.srt`).
