@@ -22,9 +22,21 @@ export function issueBrowseUrl(baseUrl, issueKey) {
   return `${baseUrl}/browse/${issueKey}`;
 }
 
+const userNameCache = new Map();
+
+function rememberUser(userObj) {
+  if (!userObj || typeof userObj !== 'object') return;
+  const id = userObj.accountId;
+  const name = userObj.displayName || userObj.publicName || null;
+  if (id && name) userNameCache.set(String(id), String(name));
+}
+
 /** Normalize a raw Jira issue into the shape the pure logic expects. */
 export function normalizeIssue(issue, baseUrl) {
   const fields = issue.fields || {};
+  rememberUser(fields.assignee);
+  rememberUser(fields.reporter);
+  rememberUser(fields.creator);
   return {
     key: issue.key,
     summary: fields.summary || '',
@@ -37,7 +49,7 @@ export function normalizeIssue(issue, baseUrl) {
   };
 }
 
-const ISSUE_FIELDS = ['summary', 'status', 'assignee', 'labels'];
+const ISSUE_FIELDS = ['summary', 'status', 'assignee', 'reporter', 'creator', 'labels'];
 
 /** Run a JQL search (Jira REST v3 /search/jql) and return normalized issues. */
 export async function searchIssues(jql, baseUrl) {
@@ -98,6 +110,33 @@ export async function updateLabels(issueKey, { add = [], remove = [] } = {}) {
 }
 
 /**
+ * Best-effort transition of an open Jira re-review task to a "Done" status
+ * category when its parent control has been re-attested. Returns true if
+ * transitioned, false if no Done transition is available on the workflow.
+ */
+export async function transitionIssueToDone(issueKey) {
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`);
+    if (!res.ok) return false;
+    const data = await res.json();
+    const transitions = data.transitions || [];
+    const doneTransition =
+      transitions.find((t) => t.to && t.to.statusCategory && t.to.statusCategory.key === 'done') ||
+      transitions.find((t) => /done|complete|resolve|close|完成/i.test(t.name || ''));
+    if (!doneTransition) return false;
+
+    const postRes = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transition: { id: doneTransition.id } }),
+    });
+    return postRes.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Fetch a Confluence page (API v2) with its storage-format body.
  * Returns {id, title, spaceId, spaceKey, version, body, url}.
  */
@@ -123,8 +162,41 @@ export async function getPage(pageId, baseUrl) {
   };
 }
 
-/** Version history of a page (API v2), normalized, unsorted. */
+/**
+ * Version history of a page, normalized, unsorted.
+ * Prefers Confluence REST v1 content versions (`/wiki/rest/api/content/{id}/version`)
+ * because it embeds `by.displayName` directly under existing content-read scopes,
+ * and falls back to API v2 `/api/v2/pages/{id}/versions` if needed.
+ */
 export async function listPageVersions(pageId) {
+  try {
+    const v1Res = await api
+      .asApp()
+      .requestConfluence(route`/wiki/rest/api/content/${pageId}/version?limit=50`);
+    if (v1Res.ok) {
+      const v1Data = await v1Res.json();
+      const v1Results = v1Data.results || [];
+      if (v1Results.length > 0) {
+        return Promise.all(
+          v1Results.map(async (v) => {
+            rememberUser(v.by);
+            const authorId = (v.by && v.by.accountId) || null;
+            const inlineName = (v.by && (v.by.displayName || v.by.publicName)) || null;
+            return {
+              number: v.number,
+              createdAt: v.when || null,
+              message: v.message || '',
+              authorId,
+              authorName: inlineName || (authorId ? await lookupUserName(authorId) : null),
+            };
+          }),
+        );
+      }
+    }
+  } catch {
+    // Fall back to v2 endpoint below.
+  }
+
   const res = await api
     .asApp()
     .requestConfluence(route`/api/v2/pages/${pageId}/versions?limit=50`);
@@ -144,11 +216,16 @@ export async function listPageVersions(pageId) {
   );
 }
 
-async function lookupUserName(accountId) {
-  const res = await api.asApp().requestConfluence(route`/rest/api/user?accountId=${accountId}`);
-  if (!res.ok) return null;
-  const user = await res.json();
-  return user.displayName || user.publicName || null;
+export async function lookupUserName(accountId, pageId = null) {
+  if (!accountId || typeof accountId !== 'string') return null;
+  if (accountId === 'rovo-agent') return 'AuditReady Auditor (Rovo)';
+  if (!accountId.includes(':') && accountId.length < 20) return accountId;
+  if (userNameCache.has(accountId)) return userNameCache.get(accountId);
+  if (pageId) {
+    await listPageVersions(pageId).catch(() => null);
+    if (userNameCache.has(accountId)) return userNameCache.get(accountId);
+  }
+  return null;
 }
 
 /** Create a Confluence page (API v2) from storage-format XHTML. */

@@ -21,6 +21,10 @@ export async function pageChangedHandler(event) {
 
   try {
     const result = await runImpactCheck(String(pageId), { source: 'trigger' });
+    if (result.isEvidencePack) {
+      console.log(`AuditReady trigger: skipping evidence pack snapshot page ${pageId}.`);
+      return;
+    }
     console.log(
       `AuditReady trigger: page ${pageId} v${result.page.version} changed=${result.changed} ` +
         `flagged=${result.flagged.length} tasks=${result.createdTasks.length}`,

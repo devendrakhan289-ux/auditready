@@ -19,25 +19,36 @@ See "Judges' quickstart" below for a 2-minute test drive.
 ## What it does
 
 1. **Watches policy pages.** A Forge product trigger fires on every Confluence
-   page create/update. The first time AuditReady sees a page it records a
-   baseline version; later edits run an impact check automatically.
-2. **Finds the controls.** Jira issues linked from the page body (Jira issue
-   macros or `/browse/KEY` links) or labelled `policy-<pageId>` are the page's
-   controls. Body-linked issues get the label too, so the map survives edits.
-3. **Flags stale approvals.** AuditReady keeps a review ledger per page. A
-   control whose last recorded review predates the current policy version is
-   flagged: it gets the `auditready-stale` label, an explanatory comment, and a
-   de-duplicated **re-review task** (assigned to the control's assignee).
-4. **Generates the evidence pack in one click.** A child page of the policy with
-   the full change timeline, control status table (with status lozenges), the
-   approval trail from the ledger, and open re-review tasks.
-5. **Answers auditors in chat.** A Rovo agent ("AuditReady Auditor") exposes the
-   same pipeline as actions: *get change impact*, *generate evidence pack*,
-   *mark controls reviewed*.
+   page create/update. The first time AuditReady sees a policy page it records a
+   baseline version; later edits run an impact check automatically (generated
+   evidence pack child pages are automatically excluded from policy triggers).
+2. **Finds and links controls without spurious version bumps.** Jira issues
+   linked from the page body (Jira issue macros, Smart Links, `/browse/KEY`,
+   `/issues/KEY`, or Kanban `?selectedIssue=KEY` URLs) or labelled
+   `policy-<pageId>` are discovered automatically. You can also bind an existing
+   Jira control directly from `+ Link control` in the byline without editing the
+   policy text (avoiding a version bump that would invalidate sibling approvals).
+3. **Flags stale approvals.** AuditReady keeps a review ledger per policy page in
+   Forge KVS. Any control whose last recorded review predates the current policy
+   version gets the `auditready-stale` label, an explanatory Jira comment, and a
+   de-duplicated **re-review task** assigned to the control's owner.
+4. **Closes the loop on attestation (per-control or bulk).** Approving an
+   individual control (`Approve`) or all controls (`Mark controls reviewed`)
+   records the reviewer and policy version in the ledger, clears
+   `auditready-stale`, posts an audit-trail comment on the control, and
+   automatically transitions matching open re-review tasks to `Done`.
+5. **Generates the evidence pack in one click.** Creates a child page under the
+   policy containing the compliance verdict lozenge, readiness score, full policy
+   change timeline (with human author names), linked control status table,
+   approval trail from the ledger, and open re-review tasks scoped strictly to
+   that policy's controls.
+6. **Answers auditors in chat.** A Rovo agent (**AuditReady Auditor**) exposes the
+   exact same pipeline through three actions: *Get change impact*, *Generate
+   evidence pack*, and *Mark controls reviewed*.
 
-Every page shows an **AuditReady byline panel** with live counts (current /
-stale / never reviewed) and buttons for the three human actions: *Run impact
-check*, *Generate evidence pack*, *Mark controls reviewed*.
+Every policy page shows an **AuditReady byline panel** with a readiness progress
+bar, live counts (current / stale / never reviewed), per-row `Approve` actions,
+and one-click access to the latest generated evidence pack.
 
 ## How "stale" is decided (transparent by design)
 
@@ -74,7 +85,8 @@ and are covered by unit tests that run with plain Node — no Atlassian account
 needed:
 
 ```bash
-npm test        # 27 tests, node:test, zero extra dependencies
+npm test        # 33 tests, node:test, zero extra dependencies
+forge lint      # 0 errors, 0 warnings
 ```
 
 Teamwork Graph is intentionally **not** a core dependency (its scopes require an
@@ -82,11 +94,12 @@ org admin to install, which would add friction for judges using an installation
 link). `src/lib/teamwork-graph.js` is an interface stub documenting how it would
 slot in as an optional enhancement for the TWG bonus track.
 
-## Permissions (least privilege)
+## Permissions (least privilege, Runs on Atlassian)
 
-`storage:app`, `read:confluence-content.all`, `write:confluence-content`,
-`read:jira-work`, `write:jira-work`. No external fetch backends, no Forge LLM
-(the agent uses Rovo), no Teamwork Graph scopes.
+`storage:app`, `read:confluence-content.all`, `read:confluence-content.summary`,
+`write:confluence-content`, `read:page:confluence`, `write:page:confluence`,
+`read:jira-work`, `write:jira-work`. Zero external fetch egress, zero Forge LLM
+calls (the conversational layer uses Rovo), and zero Teamwork Graph scopes.
 
 ## Local development & deployment
 
@@ -143,43 +156,45 @@ Create this once on the demo site (project key example: `FIN`):
    trigger flags all three controls stale and opens three re-review tasks.
 6. **Generate evidence pack** → child page with timeline + status + trail.
 
-## Demo video walkthrough (< 5 minutes, YouTube **public**)
+## Demo video
 
-| Time | Shot | Narration beats |
-|---|---|---|
-| 0:00–0:30 | Title + the policy page | The problem: policy in Confluence, controls in Jira, audit evidence assembled by hand. |
-| 0:30–1:15 | Byline panel, linked controls | Linking model (macros/links/label), ledger idea, baseline on first run. |
-| 1:15–2:15 | Edit the policy → save → Jira board | Trigger fires: stale labels, comments, re-review tasks appear, assigned to owners. |
-| 2:15–3:00 | Mark controls reviewed → edit again | Only genuinely-outdated controls get flagged; dedupe shown (no duplicate tasks). |
-| 3:00–4:00 | Generate evidence pack | Walk the pack: timeline, status lozenges, approval trail, open tasks. |
-| 4:00–4:45 | Rovo chat | Ask the agent "which controls are stale after the latest policy change?" and "generate an evidence pack". |
-| 4:45–5:00 | Close | Who it's for (regulated finance teams), what's next. |
+Public demo on YouTube: **https://youtu.be/HU17xuxYRDI**
 
-Record screen-only (no face needed), English narration or captions, no
-third-party music/logos.
+End-to-end flow demonstrated:
+1. **Policy edit → automatic impact check**: Edit a Confluence policy page and save; the Forge trigger flags stale controls in Jira (`auditready-stale` label + explanatory comment) and opens one de-duplicated re-review task per control.
+2. **One-click Audit Evidence Pack**: Generate a point-in-time Confluence child page with the compliance verdict, policy version timeline, control status lozenges, approval trail, and open re-review tasks.
+3. **Rovo Agent (`@AuditReady Auditor`)**: Query change impact and generate evidence packs conversationally through the same underlying orchestration pipeline.
+4. **Control attestation & loop closure**: Approve individual controls or mark all controls reviewed; stale flags clear and open Jira re-review tasks transition automatically to `Done`.
 
 ## Judges' quickstart (also used as Devpost testing instructions)
 
-1. Open the installation link and install AuditReady on your test site
-   (Jira + Confluence required; Rovo only for the agent part).
-2. Create two Task issues in any Jira project.
-3. Create a Confluence page, write any "policy" text, and link both issues
-   (Jira issue macro or a link to each issue).
-4. On the page, find the **AuditReady** byline → *Run impact check*, then
-   *Mark controls reviewed*.
-5. Edit and save the page. Check the two issues: both now carry the
-   `auditready-stale` label, a comment, and each has a re-review task.
-6. Back on the page, *Generate evidence pack* and open the created child page.
-7. (Optional, needs Rovo) Ask Rovo: "Which controls are stale after the latest
-   policy change?" with this page's ID.
+1. Open the installation link above and install AuditReady on your test site
+   (Jira + Confluence required; Rovo only for the agent part). It installs the
+   production Forge build — no org-admin Teamwork Graph approval or external
+   egress is required.
+2. Create two `Task` issues in any Jira project.
+3. Create a Confluence page, write any policy text, and link both issues (Jira
+   issue macro / Smart Card, `/browse/KEY` link, or `+ Link control` inside the
+   AuditReady byline).
+4. On the page, open the **AuditReady** byline → *Run impact check*, then
+   *Mark controls reviewed* (all linked controls are now attested at `v1`).
+5. Edit and save the page (`v2`). Check the two Jira issues: both now carry the
+   `auditready-stale` label, an explanatory comment, and each has one open
+   re-review task.
+6. Back on the page, click *Generate evidence pack* and open the created child
+   page (or click `Approve` on one control first to see mixed `Current` + `Stale`
+   states and automatic closure of that control's re-review task).
+7. *(Optional, needs Rovo)* Open Rovo Chat, select the **purple-icon**
+   **AuditReady Auditor** agent (if two entries appear, pick the purple Forge app
+   icon — a green generic entry will not invoke Forge actions), and ask:
+   *"Which controls are stale after the latest policy change?"* with this page's ID.
 
 ## Known limitations / TODOs
 
-- Action handler input envelope is read defensively; confirm against a real
-  Rovo invocation during the first `forge tunnel` session (noted in
-  `src/actions.js`).
-- Author display names in the timeline use the v1 user endpoint best-effort;
-  failures degrade to account IDs.
+- Author and reviewer display names are resolved from Confluence content version
+  metadata and Jira issue user fields under least-privilege content/work scopes
+  (no separate user-profile scope required); if neither product returns a display
+  name, AuditReady falls back cleanly to the account ID.
 - Review tasks assume issue type `Task` exists in the control's project
   (true for standard Jira projects); a project using custom schemes may need
   the type made configurable.

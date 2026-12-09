@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {
   extractIssueKeysFromStorageBody,
   mergeIssueKeys,
+  normalizeIssueKeyInput,
+  parseEvidencePackMeta,
+  filterTasksForControls,
   buildFindControlsJql,
   buildFindOpenReviewTasksJql,
   buildIssuesByKeysJql,
@@ -70,4 +73,50 @@ test('escapeJqlString escapes quotes and backslashes', () => {
 test('projectKeyOf splits issue keys', () => {
   assert.equal(projectKeyOf('COMP-12'), 'COMP');
   assert.equal(projectKeyOf('ABC_DEF-7'), 'ABC_DEF');
+});
+
+test('extracts keys from modern Jira /issues/ and Kanban ?selectedIssue= links', () => {
+  const body = `
+    <p><a href="https://site.atlassian.net/jira/software/projects/FIN/boards/179?selectedIssue=FIN-2">Board card</a></p>
+    <p><a href="https://site.atlassian.net/jira/core/projects/FIN/issues/FIN-7?filter=all&amp;selectedIssue=FIN-8">List</a></p>`;
+  assert.deepEqual(extractIssueKeysFromStorageBody(body), ['FIN-2', 'FIN-7', 'FIN-8']);
+});
+
+test('normalizeIssueKeyInput normalizes case and rejects invalid keys', () => {
+  assert.equal(normalizeIssueKeyInput('  fin-12 '), 'FIN-12');
+  assert.equal(normalizeIssueKeyInput('OPS_2-99'), 'OPS_2-99');
+  assert.equal(normalizeIssueKeyInput('not-a-key-'), null);
+  assert.equal(normalizeIssueKeyInput('123-45'), null);
+  assert.equal(normalizeIssueKeyInput(''), null);
+});
+
+test('parseEvidencePackMeta detects embedded marker and prevents recursive key extraction', () => {
+  const packBody = `<!-- auditready-evidence-pack:parent=3375106:version=3 --><p><a href="https://x/browse/FIN-1">FIN-1</a></p>`;
+  assert.deepEqual(parseEvidencePackMeta({ title: 'Anything', body: packBody }), {
+    isEvidencePack: true,
+    parentPageId: '3375106',
+    policyVersion: 3,
+  });
+  assert.deepEqual(extractIssueKeysFromStorageBody(packBody), []);
+  assert.equal(
+    parseEvidencePackMeta({ title: 'Audit evidence pack — Payments Policy — v3 — 2026-12-09', body: '<p>hi</p>' })
+      .isEvidencePack,
+    true,
+  );
+  assert.equal(parseEvidencePackMeta({ title: 'Payments Policy v3', body: '<p>hi</p>' }).isEvidencePack, false);
+});
+
+test('filterTasksForControls scopes open re-review tasks strictly to current page controls', () => {
+  const tasks = [
+    { key: 'FIN-4', labels: ['auditready-review', 'for-control-FIN-1'] },
+    { key: 'FIN-5', labels: ['auditready-review', 'for-control-FIN-2'] },
+    { key: 'SEC-9', labels: ['auditready-review', 'for-control-SEC-1'] },
+  ];
+  const { matchingTasks, openControlKeys } = filterTasksForControls(tasks, ['FIN-1', 'FIN-3']);
+  assert.deepEqual(
+    matchingTasks.map((t) => t.key),
+    ['FIN-4'],
+  );
+  assert.deepEqual([...openControlKeys], ['FIN-1']);
+  assert.deepEqual(filterTasksForControls(tasks, []).matchingTasks, []);
 });

@@ -14,6 +14,11 @@
 
 export const STALE_LABEL = 'auditready-stale';
 export const REVIEW_LABEL = 'auditready-review';
+export const EVIDENCE_PACK_TITLE_PREFIX = 'Audit evidence pack — ';
+
+/** Hidden storage-format marker placed in generated evidence pack child pages. */
+export const evidencePackMarker = (parentPageId, policyVersion) =>
+  `<!-- auditready-evidence-pack:parent=${parentPageId}:version=${policyVersion} -->`;
 
 /** Label that binds a Jira issue to a Confluence page id. */
 export const policyLabel = (pageId) => `policy-${pageId}`;
@@ -27,4 +32,5 @@ export const storageKeys = {
   links: (pageId) => `page:${pageId}:links`,
   reviews: (pageId) => `page:${pageId}:reviews`,
   reviewTasks: (pageId) => `page:${pageId}:reviewTasks`,
+  packs: (pageId) => `page:${pageId}:packs`,
 };

@@ -89,3 +89,37 @@ test('planReviewTasks is empty when everything is current', () => {
 test('reviewTaskLabels are stable', () => {
   assert.deepEqual(reviewTaskLabels('X-9'), ['auditready-review', 'for-control-X-9']);
 });
+
+test('computeImpact calculates readinessPct, verdict, and maxVersionDrift', () => {
+  const empty = computeImpact({ pageId: '1', currentVersion: 1, controls: [] });
+  assert.equal(empty.verdict, 'unmapped');
+  assert.equal(empty.readinessPct, null);
+  assert.equal(empty.maxVersionDrift, 0);
+
+  const partial = computeImpact({
+    pageId: '2',
+    currentVersion: 4,
+    controls: [control('A-1'), control('A-2')],
+    reviews: {
+      'A-1': { reviewedVersion: 4, reviewedBy: 'acc-1', reviewedByName: 'Ritian Liu', note: 'Verified' },
+      'A-2': { reviewedVersion: 2 },
+    },
+    linkedVersions: {},
+  });
+  assert.equal(partial.verdict, 'action-required');
+  assert.equal(partial.readinessPct, 50);
+  assert.equal(partial.maxVersionDrift, 2);
+  assert.equal(partial.items[0].reviewedByName, 'Ritian Liu');
+  assert.equal(partial.items[0].reviewNote, 'Verified');
+
+  const ready = computeImpact({
+    pageId: '3',
+    currentVersion: 4,
+    controls: [control('A-1'), control('A-2')],
+    reviews: { 'A-1': { reviewedVersion: 4 }, 'A-2': { reviewedVersion: 4 } },
+    linkedVersions: {},
+  });
+  assert.equal(ready.verdict, 'ready');
+  assert.equal(ready.readinessPct, 100);
+  assert.equal(ready.maxVersionDrift, 0);
+});

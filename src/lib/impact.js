@@ -56,6 +56,10 @@ export function assessControl(control, review, linkedVersion, currentVersion) {
     state,
     needsReview,
     reviewedVersion,
+    reviewedAt: (review && review.reviewedAt) || null,
+    reviewedBy: (review && review.reviewedBy) || null,
+    reviewedByName: (review && review.reviewedByName) || null,
+    reviewNote: (review && review.note) || null,
     baselineVersion,
     reason,
   };
@@ -74,14 +78,29 @@ export function computeImpact({ pageId, currentVersion, controls, reviews = {}, 
   const items = (controls || []).map((control) =>
     assessControl(control, reviews[control.key], linkedVersions[control.key], currentVersion),
   );
+  const total = items.length;
+  const currentCount = items.filter((i) => i.state === 'current').length;
+  const staleCount = items.filter((i) => i.state === 'stale').length;
+  const neverReviewedCount = items.filter((i) => i.state === 'never-reviewed').length;
+  const needsReviewCount = items.filter((i) => i.needsReview).length;
+  const readinessPct = total === 0 ? null : Math.round((currentCount / total) * 100);
+  const verdict = total === 0 ? 'unmapped' : needsReviewCount === 0 ? 'ready' : 'action-required';
+  const earliestBaseline =
+    total === 0 ? null : Math.min(...items.map((i) => i.baselineVersion));
+  const maxVersionDrift =
+    earliestBaseline === null ? 0 : Math.max(0, currentVersion - earliestBaseline);
+
   return {
     pageId,
     currentVersion,
-    total: items.length,
-    currentCount: items.filter((i) => i.state === 'current').length,
-    staleCount: items.filter((i) => i.state === 'stale').length,
-    neverReviewedCount: items.filter((i) => i.state === 'never-reviewed').length,
-    needsReviewCount: items.filter((i) => i.needsReview).length,
+    total,
+    currentCount,
+    staleCount,
+    neverReviewedCount,
+    needsReviewCount,
+    readinessPct,
+    verdict,
+    maxVersionDrift,
     items,
   };
 }

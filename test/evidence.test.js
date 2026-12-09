@@ -85,3 +85,54 @@ test('escapeHtml escapes the five specials', () => {
   assert.equal(escapeHtml(null), '');
   assert.equal(escapeHtml(undefined), '');
 });
+
+test('rendered pack prefers human reviewedByName, includes links, and embeds pack marker', () => {
+  const impact = computeImpact({
+    pageId: '3375106',
+    currentVersion: 3,
+    controls: [
+      {
+        key: 'FIN-1',
+        summary: 'Dual authorisation',
+        status: 'Done',
+        statusCategory: 'done',
+        assigneeName: 'Ritian Liu',
+        url: 'https://example.atlassian.net/browse/FIN-1',
+      },
+    ],
+    reviews: {
+      'FIN-1': {
+        reviewedVersion: 3,
+        reviewedAt: '2026-12-09T16:00:00Z',
+        reviewedBy: '712020:defb5d78-4831-4ff1-a1b4-4a75e1b14549',
+        reviewedByName: 'Ritian Liu',
+        note: 'Threshold checked',
+      },
+    },
+    linkedVersions: { 'FIN-1': 1 },
+  });
+  const model = buildEvidenceModel({
+    page: { id: '3375106', title: 'Payments Policy v3', url: 'https://example.atlassian.net/wiki/pages/3375106' },
+    versions: [{ number: 3, createdAt: '2026-12-09T15:00:00Z', authorId: '712020:abc', authorName: 'Ritian Liu', message: 'v3' }],
+    impact,
+    reviews: {
+      'FIN-1': {
+        reviewedVersion: 3,
+        reviewedAt: '2026-12-09T16:00:00Z',
+        reviewedBy: '712020:defb5d78-4831-4ff1-a1b4-4a75e1b14549',
+        reviewedByName: 'Ritian Liu',
+        note: 'Threshold checked',
+      },
+    },
+    openReviewTasks: [],
+    generatedAt: '2026-12-09T16:05:00Z',
+    generatedBy: 'Ritian Liu (via AuditReady byline)',
+  });
+  const html = renderEvidenceStorageFormat(model);
+  assert.match(html, /<!-- auditready-evidence-pack:parent=3375106:version=3 -->/);
+  assert.match(html, /AUDIT READY/);
+  assert.match(html, /Ritian Liu/);
+  assert.doesNotMatch(html, /712020:defb5d78/);
+  assert.match(html, /href="https:\/\/example\.atlassian\.net\/browse\/FIN-1"/);
+  assert.match(html, /Threshold checked/);
+});
