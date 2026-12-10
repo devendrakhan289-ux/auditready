@@ -158,7 +158,7 @@ Create this once on the demo site (project key example: `FIN`):
 
 ## Demo video
 
-Public demo on YouTube: **https://youtu.be/HU17xuxYRDI**
+Public demo on YouTube: **https://youtu.be/UugC0XS_jwE**
 
 End-to-end flow demonstrated:
 1. **Policy edit → automatic impact check**: Edit a Confluence policy page and save; the Forge trigger flags stale controls in Jira (`auditready-stale` label + explanatory comment) and opens one de-duplicated re-review task per control.
